@@ -354,7 +354,10 @@ def publish_release_top_level_files_to_ftp(release_properties):
                 f"{release_properties.public_ftp_current_release_folder}")
     for filename in release_top_level_files_to_copy:
         src = os.path.join(script_dir, filename)
-        shutil.copy(src, release_properties.public_ftp_current_release_folder)
+        dst = os.path.join(release_properties.public_ftp_current_release_folder, filename)
+        if os.path.lexists(dst):
+            os.remove(dst)
+        shutil.copyfile(src, dst)
 
 
 def create_requisite_folders(release_properties):
