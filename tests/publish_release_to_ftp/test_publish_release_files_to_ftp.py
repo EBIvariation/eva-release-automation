@@ -3,7 +3,7 @@ import os
 import tempfile
 from types import SimpleNamespace
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from publish_release_to_ftp.publish_release_files_to_ftp import (
     all_release_data_files_empty,
@@ -16,8 +16,10 @@ from publish_release_to_ftp.publish_release_files_to_ftp import (
     get_release_file_list_for_assembly,
     hardlink_to_previous_release_assembly_files_in_ftp,
     publish_assembly_release_files_to_ftp,
+    publish_release_files_to_ftp,
     publish_release_top_level_files_to_ftp,
     release_top_level_files_to_copy,
+    remove_species_folder_if_empty,
 )
 
 TAXONOMY = 9606
@@ -217,6 +219,7 @@ class TestPublishReleaseFilesToFTP(TestCase):
         for filename in get_release_file_list_for_assembly(self.assembly_info):
             self.assertTrue(os.path.exists(os.path.join(species_assembly_folder, filename)),
                             f"Expected {filename} in species-assembly folder")
+        self._assert_release_readme_symlinks(species_assembly_folder)
 
     def test_publish_assembly_release_files_to_ftp_not_released(self):
         prev_folder = self._create_previous_assembly_folder()
@@ -236,8 +239,15 @@ class TestPublishReleaseFilesToFTP(TestCase):
             self.assertTrue(os.path.exists(curr_file), f"{filename} should exist via hardlink")
             self.assertGreater(os.stat(curr_file).st_nlink, 1,
                                f"{filename} should have nlink > 1 (hard link)")
+        self._assert_release_readme_symlinks(curr_assembly_folder)
 
-
+    def _assert_release_readme_symlinks(self, species_assembly_folder):
+        current_release = self.release_properties.public_ftp_current_release_folder
+        for readme_file in release_top_level_files_to_copy:
+            link_path = os.path.join(species_assembly_folder, readme_file)
+            self.assertTrue(os.path.islink(link_path), f"{readme_file} should be a symlink")
+            self.assertEqual(os.path.realpath(link_path),
+                             os.path.realpath(os.path.join(current_release, readme_file)))
 
     @patch('publish_release_to_ftp.publish_release_files_to_ftp.create_assembly_name_symlinks')
     def test_full_publish_flow_released_assembly(self, _mock_symlinks):
@@ -332,3 +342,74 @@ class TestPublishReleaseFilesToFTP(TestCase):
         self.assertFalse(os.path.exists(assembly_folder))
         self.assertFalse(os.path.exists(
             get_folder_path_for_species_assembly(current_release, SPECIES_FOLDER, ASSEMBLY_ACCESSION)))
+
+    # ------------------------------------------------------------------
+    # No empty by_assembly / by_species folders
+    # ------------------------------------------------------------------
+
+    def test_publish_assembly_release_files_to_ftp_no_previous_release_folder(self):
+        # Not released in this release and nothing in the previous release: nothing to publish
+        current_release = self.release_properties.public_ftp_current_release_folder
+        assembly_folder = get_folder_path_for_assembly(current_release, ASSEMBLY_ACCESSION)
+        assembly_info = make_assembly_info(should_be_released=None, num_rs_to_release=0)
+
+        publish_assembly_release_files_to_ftp(
+            assembly_info, self.release_properties, assembly_folder, SPECIES_FOLDER)
+
+        self.assertFalse(os.path.exists(assembly_folder), "by_assembly folder should not be created")
+        self.assertFalse(os.path.exists(
+            get_folder_path_for_species_assembly(current_release, SPECIES_FOLDER, ASSEMBLY_ACCESSION)))
+
+    def test_publish_assembly_release_files_to_ftp_creates_assembly_folder_with_link(self):
+        self._create_previous_assembly_folder()
+        current_release = self.release_properties.public_ftp_current_release_folder
+        assembly_folder = get_folder_path_for_assembly(current_release, ASSEMBLY_ACCESSION)
+        assembly_info = make_assembly_info(should_be_released=False, num_rs_to_release=0)
+
+        publish_assembly_release_files_to_ftp(
+            assembly_info, self.release_properties, assembly_folder, SPECIES_FOLDER)
+
+        link_path = os.path.join(assembly_folder, SPECIES_FOLDER)
+        self.assertTrue(os.path.islink(link_path))
+        self.assertEqual(os.path.realpath(link_path), os.path.realpath(
+            get_folder_path_for_species_assembly(current_release, SPECIES_FOLDER, ASSEMBLY_ACCESSION)))
+
+    def test_remove_species_folder_if_empty(self):
+        current_release = self.release_properties.public_ftp_current_release_folder
+        species_folder = get_folder_path_for_species(current_release, SPECIES_FOLDER)
+        os.makedirs(species_folder)
+        remove_species_folder_if_empty(self.release_properties, SPECIES_FOLDER)
+        self.assertFalse(os.path.exists(species_folder))
+
+        os.makedirs(species_folder)
+        write_release_file(os.path.join(species_folder, 'md5checksums.txt'), 'content')
+        remove_species_folder_if_empty(self.release_properties, SPECIES_FOLDER)
+        self.assertTrue(os.path.exists(os.path.join(species_folder, 'md5checksums.txt')))
+
+    def _publish_taxonomy(self, assembly_info):
+        module = 'publish_release_to_ftp.publish_release_files_to_ftp'
+        self.release_properties.profile = 'test'
+        self.release_properties.private_config_xml_file = 'settings.xml'
+        with patch(f'{module}.ReleaseProperties', return_value=self.release_properties), \
+                patch(f'{module}.get_metadata_connection_handle', return_value=MagicMock()), \
+                patch(f'{module}.get_release_assemblies_info_for_taxonomy', return_value=[assembly_info]), \
+                patch(f'{module}.get_current_release_folder_for_taxonomy', return_value=SPECIES_FOLDER), \
+                patch(f'{module}.create_assembly_name_symlinks'):
+            publish_release_files_to_ftp(RELEASE_VERSION, TAXONOMY)
+
+    def test_publish_release_files_to_ftp_removes_empty_species_folder(self):
+        current_release = self.release_properties.public_ftp_current_release_folder
+        self._publish_taxonomy(make_assembly_info(should_be_released=None, num_rs_to_release=0))
+
+        self.assertFalse(os.path.exists(get_folder_path_for_species(current_release, SPECIES_FOLDER)))
+        self.assertFalse(os.path.exists(get_folder_path_for_assembly(current_release, ASSEMBLY_ACCESSION)))
+
+    def test_publish_release_files_to_ftp_keeps_populated_species_folder(self):
+        self._create_previous_assembly_folder()
+        current_release = self.release_properties.public_ftp_current_release_folder
+        self._publish_taxonomy(make_assembly_info(should_be_released=False, num_rs_to_release=0))
+
+        self.assertTrue(os.path.isdir(
+            get_folder_path_for_species_assembly(current_release, SPECIES_FOLDER, ASSEMBLY_ACCESSION)))
+        self.assertTrue(os.path.islink(
+            os.path.join(get_folder_path_for_assembly(current_release, ASSEMBLY_ACCESSION), SPECIES_FOLDER)))
