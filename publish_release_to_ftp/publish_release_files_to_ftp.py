@@ -169,6 +169,8 @@ def create_symlink_to_species_folder_from_assembly_folder(current_release_assemb
                                                           by_species_folder_name, species_release_folder_name,
                                                           assembly_accession)
     if os.path.isdir(public_release_species_assembly_folder):
+        # Only create the by_assembly folder once there is a species assembly folder to link to
+        create_public_release_assembly_folder_if_not_exists(assembly_accession, public_release_assembly_folder)
         target = os.path.relpath(public_release_species_assembly_folder, public_release_assembly_folder)
         link_path = public_release_assembly_species_folder
         logger.info(f"Creating symlink from assembly folder {link_path} to "
@@ -279,8 +281,6 @@ def publish_assembly_release_files_to_ftp(current_release_assembly_info, release
                        f"Skipping publication to FTP.")
         return
 
-    create_public_release_assembly_folder_if_not_exists(assembly_accession, public_release_assembly_folder)
-
     # If a species was processed during this release, copy current release data to FTP
     if released_in_current_release:
         copy_current_assembly_data_to_ftp(current_release_assembly_info, release_properties,
@@ -384,6 +384,18 @@ def create_species_folder(release_properties, species_current_release_folder_nam
     os.mkdir(path)
 
 
+def remove_species_folder_if_empty(release_properties, species_current_release_folder_name):
+    """
+    Remove the species folder when nothing was published to it, ie. when every assembly was skipped
+    (empty release files or missing previous release data) and there had no unmapped data.
+    """
+    path = get_folder_path_for_species(release_properties.public_ftp_current_release_folder,
+                                       species_current_release_folder_name)
+    if os.path.isdir(path) and not os.listdir(path):
+        logger.warning(f"Nothing was published for species folder {path}: removing it")
+        os.rmdir(path)
+
+
 def publish_release_files_to_ftp(release_version, taxonomy_id):
     release_properties = ReleaseProperties(release_version)
     create_requisite_folders(release_properties)
@@ -422,6 +434,8 @@ def publish_release_files_to_ftp(release_version, taxonomy_id):
         # Symlinks with assembly names in the species folder ex: Sorbi1 -> GCA_000003195.1
         create_assembly_name_symlinks(get_folder_path_for_species(release_properties.public_ftp_current_release_folder,
                                                                   species_current_release_folder_name))
+
+        remove_species_folder_if_empty(release_properties, species_current_release_folder_name)
 
 
 def publish_all_release_files_to_ftp(release_version):
