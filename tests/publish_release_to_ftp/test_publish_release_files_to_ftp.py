@@ -217,6 +217,7 @@ class TestPublishReleaseFilesToFTP(TestCase):
         for filename in get_release_file_list_for_assembly(self.assembly_info):
             self.assertTrue(os.path.exists(os.path.join(species_assembly_folder, filename)),
                             f"Expected {filename} in species-assembly folder")
+        self._assert_release_readme_symlinks(species_assembly_folder)
 
     def test_publish_assembly_release_files_to_ftp_not_released(self):
         prev_folder = self._create_previous_assembly_folder()
@@ -236,8 +237,15 @@ class TestPublishReleaseFilesToFTP(TestCase):
             self.assertTrue(os.path.exists(curr_file), f"{filename} should exist via hardlink")
             self.assertGreater(os.stat(curr_file).st_nlink, 1,
                                f"{filename} should have nlink > 1 (hard link)")
+        self._assert_release_readme_symlinks(curr_assembly_folder)
 
-
+    def _assert_release_readme_symlinks(self, species_assembly_folder):
+        current_release = self.release_properties.public_ftp_current_release_folder
+        for readme_file in release_top_level_files_to_copy:
+            link_path = os.path.join(species_assembly_folder, readme_file)
+            self.assertTrue(os.path.islink(link_path), f"{readme_file} should be a symlink")
+            self.assertEqual(os.path.realpath(link_path),
+                             os.path.realpath(os.path.join(current_release, readme_file)))
 
     @patch('publish_release_to_ftp.publish_release_files_to_ftp.create_assembly_name_symlinks')
     def test_full_publish_flow_released_assembly(self, _mock_symlinks):

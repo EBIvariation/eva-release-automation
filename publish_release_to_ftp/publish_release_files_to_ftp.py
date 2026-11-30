@@ -240,6 +240,25 @@ def hardlink_to_previous_release_assembly_files_in_ftp(current_release_assembly_
                         f"for assembly!")
 
 
+def create_release_readme_symlinks(release_properties, public_release_species_assembly_folder, assembly_accession):
+    """
+    Symlink to release level README_general_info and README_known_issues files
+    """
+    if not os.path.isdir(public_release_species_assembly_folder):
+        logger.warning(f"Assembly folder {public_release_species_assembly_folder} does not exist: "
+                       f"not creating README symlinks")
+        return
+    logger.info(f"Symlinking to release level {readme_general_info_file} and {readme_known_issues_file} "
+                f"files for assembly {assembly_accession}")
+    relpath = os.path.relpath(release_properties.public_ftp_current_release_folder,
+                              public_release_species_assembly_folder)
+    for readme_file in (readme_general_info_file, readme_known_issues_file):
+        link_path = os.path.join(public_release_species_assembly_folder, readme_file)
+        if os.path.islink(link_path) or os.path.exists(link_path):
+            os.remove(link_path)
+        os.symlink(os.path.join(relpath, readme_file), link_path)
+
+
 def publish_assembly_release_files_to_ftp(current_release_assembly_info, release_properties,
                                           public_release_assembly_folder, species_current_release_folder_name):
     assembly_accession = current_release_assembly_info["assembly_accession"]
@@ -266,21 +285,11 @@ def publish_assembly_release_files_to_ftp(current_release_assembly_info, release
     if released_in_current_release:
         copy_current_assembly_data_to_ftp(current_release_assembly_info, release_properties,
                                           public_release_species_assembly_folder)
-
-        # Symlink to release README_general_info file - See layout in the link below:
-        # https://docs.google.com/presentation/d/1cishRa6P6beIBTP8l1SgJfz71vQcCm5XLmSA8Hmf8rw/edit#slide=id.g63fd5cd489_0_0
-        logger.info(f"Symlinking to release level {readme_general_info_file} and {readme_known_issues_file} "
-                    f"files for assembly {assembly_accession}")
-        relpath = os.path.relpath(release_properties.public_ftp_current_release_folder,
-                                  public_release_species_assembly_folder)
-        for readme_file in (readme_general_info_file, readme_known_issues_file):
-            link_path = os.path.join(public_release_species_assembly_folder, readme_file)
-            if os.path.islink(link_path) or os.path.exists(link_path):
-                os.remove(link_path)
-            os.symlink(os.path.join(relpath, readme_file), link_path)
     else:
         hardlink_to_previous_release_assembly_files_in_ftp(current_release_assembly_info, species_current_release_folder_name, release_properties)
 
+    # Symlink to release level README files whether the data was copied or hardlinked from the previous release
+    create_release_readme_symlinks(release_properties, public_release_species_assembly_folder, assembly_accession)
 
     # Create a link from assembly folder to species_folder ex: by_assembly/GCA_000005005.5/zea_mays to by_species/zea_mays/GCA_000005005.5
     create_symlink_to_species_folder_from_assembly_folder(current_release_assembly_info, release_properties,
