@@ -19,14 +19,14 @@ def test_parse_rs_counts_readme(ftp_base):
     readme = os.path.join(ftp_base, 'release_9', 'by_species', 'homo_sapiens', 'GCA_000001405.15',
                           'README_rs_ids_counts.txt')
     assert parse_rs_counts_readme(readme) == (
-        9606, 'GCA_000001405.15', {'current': 100, 'merged': 10, 'deprecated': 5, 'merged_deprecated': 2})
+        9606, 'GCA_000001405.15', {'current': 100, 'merged': 10, 'deprecated': 5})
 
 
 def test_get_readme_counts(ftp_base):
     counts, folders = get_readme_counts(os.path.join(ftp_base, 'release_9'))
     assert counts[(9606, 'GCA_000001405.15')]['current'] == 100
     assert counts[(9606, 'Unmapped')] == {'unmapped': 7}
-    assert counts[(3888, 'GCA_900700895.2')] == {'current': 0, 'merged': 0, 'deprecated': 0, 'merged_deprecated': 0}
+    assert counts[(3888, 'GCA_900700895.2')] == {'current': 0, 'merged': 0, 'deprecated': 0}
     # Unmapped only species: the taxonomy cannot be found in the files
     assert counts[('bos_indicus_x_bos_taurus', 'Unmapped')] == {'unmapped': 4}
     assert folders[(9606, 'GCA_000001405.15')] == 'homo_sapiens'

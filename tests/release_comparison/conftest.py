@@ -57,7 +57,8 @@ def add_unmapped(release_folder, species, count):
 def ftp_base(tmp_path):
     """
     Two releases:
-      homo_sapiens: present in both, merged count decreases, merged_deprecated decreases, README links missing in 10
+      homo_sapiens: present in both, merged count decreases, README links missing in 10
+                    (merged_deprecated files, as in older releases, decrease but are ignored)
       pisum_sativum: empty files in release 9, skipped (not republished) in release 10
       bos_indicus_x_bos_taurus: unmapped only, missing from release 10
       zea_mays: new in release 10

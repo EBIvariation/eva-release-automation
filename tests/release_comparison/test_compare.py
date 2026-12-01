@@ -24,6 +24,8 @@ def test_classify_missing_paths(ftp_base):
     assert statuses['by_species/homo_sapiens/GCA_000001405.15/README_release_general_info.txt'] == MISSING
     assert statuses['by_species/bos_indicus_x_bos_taurus/bos_indicus_x_bos_taurus_unmapped_ids.txt.gz'] == MISSING
     assert statuses['by_species/bos_indicus_x_bos_taurus/README_unmapped_rs_ids_count.txt'] == MISSING
+    # Files of retired categories are not reported
+    assert not any('merged_deprecated' in p for p in statuses)
     # Present in both releases
     assert not any('zea_mays' in p for p in statuses)
     assert 'by_species/homo_sapiens/GCA_000001405.15/9606_GCA_000001405.15_current_ids.vcf.gz' not in statuses
@@ -42,34 +44,34 @@ def test_classify_missing_paths_descriptions(ftp_base):
 
 
 def test_compare_counts_flags():
-    previous = {('a',): {'current': 10, 'merged': 5, 'multimap': 3, 'deprecated': 2},
-                ('removed',): {'current': 4, 'multimap': 1},
+    previous = {('a',): {'current': 10, 'merged': 5, 'unmapped': 3, 'deprecated': 2},
+                ('removed',): {'current': 4, 'unmapped': 1},
                 ('removed_empty',): {'current': 0}}
-    current = {('a',): {'current': 12, 'merged': 4, 'multimap': 1, 'deprecated': 2},
+    current = {('a',): {'current': 12, 'merged': 4, 'unmapped': 1, 'deprecated': 2},
                ('new',): {'current': 7}}
     rows = {(r['key'], r['category']): r for r in compare_counts(previous, current)}
 
     assert rows[(('a',), 'current')]['change'] == INCREASE and not rows[(('a',), 'current')]['discrepancy']
     assert rows[(('a',), 'merged')]['change'] == DECREASE and rows[(('a',), 'merged')]['discrepancy']
-    # multimap is not a flagged category
-    assert rows[(('a',), 'multimap')]['change'] == DECREASE and not rows[(('a',), 'multimap')]['discrepancy']
+    # unmapped is not a flagged category
+    assert rows[(('a',), 'unmapped')]['change'] == DECREASE and not rows[(('a',), 'unmapped')]['discrepancy']
     assert rows[(('a',), 'deprecated')]['change'] == UNCHANGED
     assert rows[(('new',), 'current')]['change'] == NEW and rows[(('new',), 'current')]['previous'] is None
     removed = rows[(('removed',), 'current')]
     assert removed['change'] == REMOVED and removed['discrepancy'] and removed['diff'] == -4
-    assert not rows[(('removed',), 'multimap')]['discrepancy']
+    assert not rows[(('removed',), 'unmapped')]['discrepancy']
     assert not rows[(('removed_empty',), 'current')]['discrepancy']
 
 
 def test_compare_counts_custom_flagged_categories():
-    rows = compare_counts({('a',): {'multimap': 3}}, {('a',): {'multimap': 1}}, flagged_categories=('multimap',))
+    rows = compare_counts({('a',): {'unmapped': 3}}, {('a',): {'unmapped': 1}}, flagged_categories=('unmapped',))
     assert rows[0]['discrepancy']
 
 
 def test_cross_check():
     readme = {(1, 'GCA_1.1'): {'current': 10, 'merged': 2},
               (1, 'GCA_2.1'): {'current': 5}}
-    db = {(1, 'GCA_1.1'): {'current': 10, 'merged': 3, 'multimap': 4},
+    db = {(1, 'GCA_1.1'): {'current': 10, 'merged': 3, 'unmapped': 4},
           (2, 'GCA_3.1'): {'current': 8, 'merged': 0}}
     rows = {(r['key'], r['category']): r for r in cross_check(readme, db)}
     # only categories present in the README are compared

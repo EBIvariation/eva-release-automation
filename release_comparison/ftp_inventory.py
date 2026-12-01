@@ -4,11 +4,12 @@ import os
 import re
 
 from publish_release_to_ftp.publish_release_files_to_ftp import by_species_folder_name
+from release_comparison.compare import all_categories
 
 assembly_readme_file = 'README_rs_ids_counts.txt'
 unmapped_readme_file = 'README_unmapped_rs_ids_count.txt'
 unmapped_assembly = 'Unmapped'
-# ex: 9606_GCA_000001405.15_merged_deprecated_ids.txt.gz
+# ex: 9606_GCA_000001405.15_current_ids.vcf.gz
 release_file_pattern = re.compile(r'^(\d+)_(GC[AF]_\d+\.\d+)_(.+?)_ids\.')
 # ex: homo_sapiens_unmapped_ids.txt.gz
 unmapped_file_pattern = re.compile(r'^(.+)_unmapped_ids\.')
@@ -41,6 +42,7 @@ def parse_rs_counts_readme(readme_path):
     """
     Parse an assembly level README_rs_ids_counts.txt.
     Returns (taxonomy, assembly, {category: count}); taxonomy and assembly are None if no line could be parsed.
+    Only the categories in all_categories are kept (older releases also have merged_deprecated).
     """
     taxonomy = assembly = None
     counts = {}
@@ -48,6 +50,8 @@ def parse_rs_counts_readme(readme_path):
         match = release_file_pattern.match(filename)
         if match:
             taxonomy, assembly, category = int(match.group(1)), match.group(2), match.group(3)
+            if category not in all_categories:
+                continue
             counts[category] = counts.get(category, 0) + count
     return taxonomy, assembly, counts
 

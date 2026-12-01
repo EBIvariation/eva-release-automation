@@ -20,9 +20,9 @@ def test_compare_releases_skip_db(ftp_base, tmp_path):
     assert '| Database checks | skipped |' in content
     assert '**bos_indicus_x_bos_taurus**' in content
     assert '`by_species/homo_sapiens/GCA_000001405.15/README_release_general_info.txt`' in content
-    # merged decreased (flagged), merged_deprecated decreased (not flagged)
+    # merged decreased (flagged); merged_deprecated is not reported at all
     assert '| 9606 | GCA_000001405.15 | merged | 10 | 8 | -2 | DECREASE |' in content
-    assert '| 9606 | GCA_000001405.15 | merged_deprecated |' not in content
+    assert 'merged_deprecated' not in content and 'multimap' not in content
     # announcement: zea_mays is a new species
     assert '| zea_mays (4577) | 50 |' in content
 
@@ -53,7 +53,7 @@ def test_compare_releases_with_db(ftp_base, tmp_path):
              {(9606,): 'homo_sapiens', (4577,): 'zea_mays'}),
     }
     taxonomy_assembly = {
-        10: ({(9606, 'GCA_000001405.15'): {'current': 120, 'merged': 8, 'deprecated': 5, 'merged_deprecated': 1},
+        10: ({(9606, 'GCA_000001405.15'): {'current': 120, 'merged': 8, 'deprecated': 5},
               (4577, 'GCA_902167145.1'): {'current': 49}}, {}),
     }
     with patch(f'{module}.get_metadata_connection_handle', return_value=MagicMock()), \

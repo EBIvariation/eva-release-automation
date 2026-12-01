@@ -2,6 +2,7 @@
 without the FTP or the database."""
 import glob
 import os
+import re
 from collections import defaultdict
 
 from publish_release_to_ftp.publish_release_files_to_ftp import by_assembly_folder_name, by_species_folder_name, \
@@ -17,7 +18,10 @@ DECREASE = 'DECREASE'
 UNCHANGED = 'UNCHANGED'
 
 # All RS categories, named as in the release file names and in eva_stats rs_type (column is <category>_rs)
-all_categories = ('current', 'multimap', 'merged', 'deprecated', 'merged_deprecated', 'unmapped')
+# merged_deprecated and multimap are not reported: they are not produced by the release anymore
+all_categories = ('current', 'merged', 'deprecated', 'unmapped')
+# Files of these categories may still exist in older releases: they are not reported as missing
+retired_category_file_pattern = re.compile(r'_(merged_deprecated|multimap)_ids\.')
 # Categories expected never to decrease between releases: a decrease is reported as a discrepancy
 default_flagged_categories = ('current', 'merged', 'deprecated')
 
@@ -60,6 +64,7 @@ def _describe_path(path_parts):
 def classify_missing_paths(previous_release_folder, missing_paths):
     """
     Classify the paths present in the previous release but absent from the current one.
+    Files of retired categories (merged_deprecated, multimap) are ignored.
     A path is EXPECTED when it belongs to an assembly whose data files are all empty in the previous release:
     the publication skips those assemblies on purpose. Everything else is MISSING.
     Returns a list of (status, path, description) sorted by path.
@@ -76,6 +81,8 @@ def classify_missing_paths(previous_release_folder, missing_paths):
 
     rows = []
     for path in sorted(missing_paths):
+        if retired_category_file_pattern.search(os.path.basename(path)):
+            continue
         parts = path.split(os.sep)
         description = _describe_path(parts)
         status = MISSING

@@ -66,8 +66,7 @@ def test_get_taxonomy_counts(db_conn):
 
 def test_get_assembly_and_taxonomy_assembly_counts(db_conn):
     counts, _ = db_counts.get_assembly_counts(db_conn, 9)
-    assert counts == {('GCA_000001405.15',): {'current': 100, 'multimap': 0, 'merged': 0, 'deprecated': 0,
-                                               'merged_deprecated': 0, 'unmapped': 0}}
+    assert counts == {('GCA_000001405.15',): {'current': 100, 'merged': 0, 'deprecated': 0, 'unmapped': 0}}
     counts, _ = db_counts.get_taxonomy_assembly_counts(db_conn, 10)
     assert counts[(9606, 'GCA_000001405.15')]['current'] == 120
 
