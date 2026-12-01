@@ -39,7 +39,7 @@ def test_compare_releases_skip_db(ftp_base, tmp_path):
 
 
 def _db_counts(per_release):
-    def get_counts(db_conn, release_version):
+    def get_counts(session, release_version):
         return per_release.get(release_version, ({}, {}))
     return get_counts
 
@@ -56,12 +56,12 @@ def test_compare_releases_with_db(ftp_base, tmp_path):
         10: ({(9606, 'GCA_000001405.15'): {'current': 120, 'merged': 8, 'deprecated': 5},
               (4577, 'GCA_902167145.1'): {'current': 49}}, {}),
     }
-    with patch(f'{module}.get_metadata_connection_handle', return_value=MagicMock()), \
+    with patch(f'{module}.open_db_session', return_value=MagicMock()), \
             patch(f'{module}.db_counts.get_taxonomy_counts', side_effect=_db_counts(taxonomy)), \
             patch(f'{module}.db_counts.get_assembly_counts', side_effect=_db_counts({})), \
             patch(f'{module}.db_counts.get_taxonomy_assembly_counts', side_effect=_db_counts(taxonomy_assembly)), \
             patch(f'{module}.db_counts.get_rs_type_totals',
-                  side_effect=lambda conn, release: {('all',): {'current': release * 10}}):
+                  side_effect=lambda session, release: {('all',): {'current': release * 10}}):
         results = compare_releases(10, 9, ftp_base, 'settings.xml', 'test')
 
     # README key of the unmapped only species resolved with the taxonomy from the database

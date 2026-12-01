@@ -8,8 +8,9 @@ from argparse import ArgumentParser
 
 from ebi_eva_common_pyutils.config import cfg
 from ebi_eva_common_pyutils.logger import logging_config
-from ebi_eva_internal_pyutils.metadata_utils import get_metadata_connection_handle
+from sqlalchemy.orm import Session
 
+from gather_clustering_counts.release_count_models import create_sql_alchemy_engine_for_profile
 from release_automation.release_config import load_config
 from release_comparison import db_counts
 from release_comparison.compare import MISSING, aggregate_counts, classify_missing_paths, compare_counts, \
@@ -26,6 +27,11 @@ def _resolve_unmapped_taxonomy(readme_counts, species_folders, folder_to_taxonom
         new_key = (folder_to_taxonomy[key[0]], key[1])
         readme_counts[new_key] = readme_counts.pop(key)
         species_folders[new_key] = species_folders.pop(key)
+
+
+def open_db_session(config_profile, private_config_xml_file):
+    """Read-only use: the engine does not create the eva_stats tables."""
+    return Session(create_sql_alchemy_engine_for_profile(config_profile, private_config_xml_file))
 
 
 def _db_counts_for_cross_check(taxonomy_assembly_counts, taxonomy_counts):
@@ -59,7 +65,7 @@ def compare_releases(release_version, previous_release_version, ftp_release_base
     db_highlights = {}
     if not skip_db:
         logger.info(f'Reading counts from the database with profile {config_profile}')
-        with get_metadata_connection_handle(config_profile, private_config_xml_file) as db_conn:
+        with open_db_session(config_profile, private_config_xml_file) as session:
             per_level = {
                 'taxonomy': db_counts.get_taxonomy_counts,
                 'assembly': db_counts.get_assembly_counts,
@@ -67,11 +73,11 @@ def compare_releases(release_version, previous_release_version, ftp_release_base
             }
             db_prev, db_curr, db_folders = {}, {}, {}
             for level, get_counts in per_level.items():
-                db_prev[level], prev_level_folders = get_counts(db_conn, previous_release_version)
-                db_curr[level], db_folders[level] = get_counts(db_conn, release_version)
+                db_prev[level], prev_level_folders = get_counts(session, previous_release_version)
+                db_curr[level], db_folders[level] = get_counts(session, release_version)
                 db_folders[level] = {**prev_level_folders, **db_folders[level]}
-            db_prev['rs_type_totals'] = db_counts.get_rs_type_totals(db_conn, previous_release_version)
-            db_curr['rs_type_totals'] = db_counts.get_rs_type_totals(db_conn, release_version)
+            db_prev['rs_type_totals'] = db_counts.get_rs_type_totals(session, previous_release_version)
+            db_curr['rs_type_totals'] = db_counts.get_rs_type_totals(session, release_version)
 
         folder_to_taxonomy = {folder: key[0] for key, folder in db_folders['taxonomy'].items()}
         for readme, folders in ((prev_readme, prev_folders), (curr_readme, curr_folders)):
