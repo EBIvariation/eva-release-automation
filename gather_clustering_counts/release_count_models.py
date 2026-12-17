@@ -1,3 +1,6 @@
+from urllib.parse import urlsplit
+
+from ebi_eva_internal_pyutils.config_utils import get_metadata_creds_for_profile
 from sqlalchemy import MetaData, Column, Integer, String, ForeignKey, UniqueConstraint, BigInteger, TEXT, create_engine, \
     URL, schema, ARRAY
 from sqlalchemy.orm import declarative_base, mapped_column, relationship
@@ -113,8 +116,9 @@ class RSCountPerTaxonomyAssembly(Base):
     schema = 'eva_stats'
 
 
-def get_sql_alchemy_engine(dbtype, username, password, host_url, database, port):
-    engine = create_engine(URL.create(
+def create_sql_alchemy_engine(dbtype, username, password, host_url, database, port):
+    """Create an engine without touching the database schema."""
+    return create_engine(URL.create(
         dbtype + '+psycopg2',
         username=username,
         password=password,
@@ -122,6 +126,20 @@ def get_sql_alchemy_engine(dbtype, username, password, host_url, database, port)
         database=database,
         port=port
     ))
+
+
+def create_sql_alchemy_engine_for_profile(config_profile, private_config_xml_file):
+    """Create an engine for the metadata database of a profile in the maven settings file, without touching the
+    database schema."""
+    pg_url, pg_user, pg_pass = get_metadata_creds_for_profile(config_profile, private_config_xml_file)
+    # ex: jdbc:postgresql://host:port/db
+    dbtype, host_url, port_and_db = urlsplit(pg_url).path.split(':')
+    port, db = port_and_db.split('/')
+    return create_sql_alchemy_engine(dbtype, pg_user, pg_pass, host_url.split('/')[-1], db, port)
+
+
+def create_count_tables(engine):
+    """Create the eva_stats schema and count tables if they do not exist."""
     with engine.begin() as conn:
         conn.execute(schema.CreateSchema(RSCount.schema, if_not_exists=True))
     RSCount.__table__.create(bind=engine, checkfirst=True)
@@ -129,4 +147,10 @@ def get_sql_alchemy_engine(dbtype, username, password, host_url, database, port)
     RSCountPerAssembly.__table__.create(bind=engine, checkfirst=True)
     RSCountPerTaxonomy.__table__.create(bind=engine, checkfirst=True)
     RSCountPerTaxonomyAssembly.__table__.create(bind=engine, checkfirst=True)
+
+
+def get_sql_alchemy_engine(dbtype, username, password, host_url, database, port):
+    """Create an engine and the count tables if they do not exist."""
+    engine = create_sql_alchemy_engine(dbtype, username, password, host_url, database, port)
+    create_count_tables(engine)
     return engine

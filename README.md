@@ -39,3 +39,26 @@ python3-path:
 nextflow-binary-path:
 nextflow-config-path:
 ```
+
+## Compare a release with the previous one
+After publishing a release to the FTP, compare it with the previous release to find discrepancies and the
+numbers to use in the release announcement:
+```bash
+python -m release_comparison.compare_releases --release-version 10 --output-dir release_10_comparison
+```
+It compares:
+* the files published on the FTP: files present in the previous release and missing from the new one.
+  Files from assemblies whose data files were all empty in the previous release are reported as `EXPECTED`,
+  because the publication skips these assemblies on purpose.
+* the counts in `README_rs_ids_counts.txt` (and `README_unmapped_rs_ids_count.txt`) between the two releases.
+* the counts in the `eva_stats` tables between the two releases, per taxonomy, assembly and taxonomy/assembly.
+* the README counts of the new release with the `eva_stats` counts for the same release.
+
+A decrease in the `current`, `merged` or `deprecated` counts is reported as a discrepancy
+(change with `--flagged-categories`). The FTP folder, maven settings file and profile default to the values in the
+release config, and can be set with `--ftp-release-base-folder`, `--private-config-xml-file` and `--config-profile`.
+Use `--skip-db` to only compare the files.
+
+The output directory contains `release_<N>_comparison.md` (summary, discrepancies, highlights for the announcement)
+and TSV files with all the rows: `missing_files.tsv`, `readme_count_changes.tsv`, `readme_vs_db.tsv`,
+`db_taxonomy_changes.tsv`, `db_assembly_changes.tsv`, `db_taxonomy_assembly_changes.tsv` and `db_rs_type_totals.tsv`.
